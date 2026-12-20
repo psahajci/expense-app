@@ -1,4 +1,4 @@
-name: Build APK
+ name: Build APK
 
 on:
   push:
@@ -19,6 +19,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+
+      - name: Use fixed signing key
+        run: |
+          mkdir -p ~/.android
+          cp debug.keystore ~/.android/debug.keystore
 
       - name: Install dependencies
         run: npm install
