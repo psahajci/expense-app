@@ -45,6 +45,7 @@ nav button.on{color:var(--ac);border-top-color:var(--ac);font-weight:600}
 .chip{border:1px solid var(--line);border-radius:14px;padding:2px 10px;font-size:14px}
 .sec{display:none}.sec.on{display:block}
 .scroll{overflow-x:auto}
+.hrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0}.hrow.sub{padding-left:14px;color:var(--mute);border-top:1px solid var(--line)}.hrow>span:last-child{display:flex;gap:6px;white-space:nowrap}.hrow .x{padding:6px 8px;color:var(--ac);font-weight:500}.hrow .x.c{color:var(--bad);font-weight:600}.ein{padding:8px 10px;min-width:0}
 </style>
 </head>
 <body>
@@ -100,6 +101,7 @@ nav button.on{color:var(--ac);border-top-color:var(--ac);font-weight:600}
   <label for="hm">Under which main head</label><select id="hm"></select>
   <div class="row2" style="margin-top:8px"><input id="ns" placeholder="e.g. Books"><button class="btn s" id="addSub">Add</button></div>
  </div>
+ <h2>Edit heads</h2>
  <div id="headList"></div>
 </section>
 </main>
@@ -132,8 +134,14 @@ var mode=MODES[0],tt;
 function toast(m){var t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(function(){t.hidden=true},1800)}
 
 function opts(el,arr,keep){var v=el.value;el.innerHTML=arr.map(function(a){return "<option>"+esc(a)+"</option>"}).join("");if(keep&&arr.indexOf(v)>-1)el.value=v}
+var ed=null,delArm=null;
+function hb(a,k){var arm=a==="del"&&delArm===k;return '<button class="x'+(arm?" c":"")+'" data-a="'+a+'" data-k="'+k+'">'+(a==="ren"?"Rename":arm?"Tap again to delete":"Delete")+'</button>'}
+function editRow(v,k,cls){return '<div class="hrow'+cls+'"><input class="ein" data-k="'+k+'" value="'+esc(v)+'"><span><button class="x" data-a="ok" data-k="'+k+'">Save</button><button class="x" data-a="no" data-k="'+k+'">Cancel</button></span></div>'}
 function drawHeads(){var m=Object.keys(S.heads);opts($("main"),m,1);opts($("hm"),m,1);drawSub();
- $("headList").innerHTML=m.map(function(h){return '<div class="card"><b>'+esc(h)+'</b><div class="chips">'+S.heads[h].map(function(s){return '<span class="chip">'+esc(s)+'</span>'}).join("")+'</div></div>'}).join("")}
+ $("headList").innerHTML=m.map(function(h,i){var hk="m"+i;
+  var top=ed===hk?editRow(h,hk,""):'<div class="hrow"><b>'+esc(h)+'</b><span>'+hb("ren",hk)+hb("del",hk)+'</span></div>';
+  var subs=S.heads[h].map(function(s,j){var sk="s"+i+"-"+j;return ed===sk?editRow(s,sk," sub"):'<div class="hrow sub"><span>'+esc(s)+'</span><span>'+hb("ren",sk)+hb("del",sk)+'</span></div>'}).join("");
+  return '<div class="card">'+top+subs+'</div>'}).join("")}
 function drawSub(){opts($("sub"),S.heads[$("main").value]||[])}
 function drawModes(){$("modes").innerHTML=MODES.map(function(m){return '<button data-m="'+m+'" class="'+(m===mode?"on":"")+'">'+m+'</button>'}).join("");
  $("fmode").innerHTML='<option value="">All</option>'+MODES.map(function(m){return "<option>"+m+"</option>"}).join("")}
@@ -177,6 +185,19 @@ document.body.addEventListener("click",function(e){var id=e.target.dataset&&e.ta
  drawToday();drawList()});
 $("addMain").onclick=function(){var n=$("nm").value.trim();if(!n)return;if(S.heads[n]){toast("This head already exists");return}S.heads[n]=["Misc"];$("nm").value="";save();drawHeads();toast("Main head added")};
 $("addSub").onclick=function(){var n=$("ns").value.trim(),h=$("hm").value;if(!n||!h)return;if(S.heads[h].indexOf(n)>-1){toast("This sub head already exists");return}S.heads[h].push(n);$("ns").value="";save();drawHeads();toast("Sub head added")};
+$("headList").onclick=function(e){var a=e.target.dataset.a,k=e.target.dataset.k;if(!a)return;
+ var m=Object.keys(S.heads),p=k.slice(1).split("-"),h=m[p[0]],j=p[1];
+ if(a==="ren"){ed=k;delArm=null}
+ else if(a==="no"){ed=null}
+ else if(a==="ok"){var v=document.querySelector('.ein[data-k="'+k+'"]').value.trim();if(!v)return;
+  if(k[0]==="m"){if(v!==h){if(S.heads[v]){toast("This head already exists");return}var n={};m.forEach(function(x){n[x===h?v:x]=S.heads[x]});S.heads=n;S.exp.forEach(function(x){if(x.main===h)x.main=v})}}
+  else{var old=S.heads[h][j];if(v!==old){if(S.heads[h].indexOf(v)>-1){toast("This sub head already exists");return}S.heads[h][j]=v;S.exp.forEach(function(x){if(x.main===h&&x.sub===old)x.sub=v})}}
+  ed=null;save();toast("Updated")}
+ else if(a==="del"){if(delArm!==k){delArm=k}else{
+  if(k[0]==="m"){if(m.length<2){toast("Keep at least one main head");delArm=null;drawHeads();return}delete S.heads[h]}
+  else{if(S.heads[h].length<2){toast("Keep at least one sub head");delArm=null;drawHeads();return}S.heads[h].splice(j,1)}
+  delArm=null;save();toast("Deleted")}}
+ drawHeads()};
 $("csv").onclick=function(){var l=filtered().sort(function(a,b){return a.date.localeCompare(b.date)}),c="Date,Main head,Sub head,Payment mode,Amount,Note\n"+l.map(function(e){return[e.date,e.main,e.sub,e.mode,e.amt,'"'+e.note.replace(/"/g,'""')+'"'].join(",")}).join("\n");
  if(window.Capacitor&&navigator.clipboard){navigator.clipboard.writeText(c).then(function(){toast("CSV copied. Paste it into Notes or Sheets")},function(){toast("Could not copy")});return}
  try{var a=document.createElement("a");a.href="data:text/csv;charset=utf-8,"+encodeURIComponent("\ufeff"+c);a.download="expenses.csv";document.body.appendChild(a);a.click();a.remove()}catch(x){}
