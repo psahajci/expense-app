@@ -46,6 +46,7 @@ nav button.on{color:var(--ac);border-top-color:var(--ac);font-weight:600}
 .sec{display:none}.sec.on{display:block}
 .scroll{overflow-x:auto}
 .hrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0}.hrow.sub{padding-left:14px;color:var(--mute);border-top:1px solid var(--line)}.hrow>span:last-child{display:flex;gap:6px;white-space:nowrap}.hrow .x{padding:6px 8px;color:var(--ac);font-weight:500}.hrow .x.c{color:var(--bad);font-weight:600}.ein{padding:8px 10px;min-width:0}
+.pager{display:flex;justify-content:space-between;align-items:center;margin-top:12px}.pager button{padding:9px 14px;font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px}.pager button:disabled{opacity:.4}
 </style>
 </head>
 <body>
@@ -82,15 +83,14 @@ nav button.on{color:var(--ac);border-top-color:var(--ac);font-weight:600}
    <div><label for="from">From date</label><input id="from" type="date"></div>
    <div><label for="to">To date</label><input id="to" type="date"></div>
   </div>
-  <div class="row2">
-   <div><label for="grp">Group report by</label>
-    <select id="grp"><option value="date">Date</option><option value="month">Month</option><option value="head">Head</option></select></div>
-   <div><label for="fmode">Payment mode</label><select id="fmode"></select></div>
-  </div>
+  <label for="grp">Group report by</label>
+  <select id="grp"><option value="date">Date</option><option value="month">Month</option><option value="head">Head</option></select>
+  <label for="fhead">Heads</label><select id="fhead"></select>
+  <label for="fmode">Payment mode</label><select id="fmode"></select>
  </div>
  <div class="card"><div style="color:var(--mute);font-size:13px">Total spent</div><div class="tot" id="repTot"></div><div class="chips" id="modeTot"></div></div>
  <div class="card" id="repBox"></div>
- <button class="btn" id="csv">Download CSV</button>
+ <button class="btn" id="csv">Download Excel (.xlsx)</button>
 </section>
 
 <section class="sec" id="t-head">
@@ -137,11 +137,14 @@ function opts(el,arr,keep){var v=el.value;el.innerHTML=arr.map(function(a){retur
 var ed=null,delArm=null;
 function hb(a,k){var arm=a==="del"&&delArm===k;return '<button class="x'+(arm?" c":"")+'" data-a="'+a+'" data-k="'+k+'">'+(a==="ren"?"Rename":arm?"Tap again to delete":"Delete")+'</button>'}
 function editRow(v,k,cls){return '<div class="hrow'+cls+'"><input class="ein" data-k="'+k+'" value="'+esc(v)+'"><span><button class="x" data-a="ok" data-k="'+k+'">Save</button><button class="x" data-a="no" data-k="'+k+'">Cancel</button></span></div>'}
-function drawHeads(){var m=Object.keys(S.heads);opts($("main"),m,1);opts($("hm"),m,1);drawSub();
+function drawHeads(){var m=Object.keys(S.heads);opts($("main"),m,1);opts($("hm"),m,1);drawSub();drawFHead();
  $("headList").innerHTML=m.map(function(h,i){var hk="m"+i;
   var top=ed===hk?editRow(h,hk,""):'<div class="hrow"><b>'+esc(h)+'</b><span>'+hb("ren",hk)+hb("del",hk)+'</span></div>';
   var subs=S.heads[h].map(function(s,j){var sk="s"+i+"-"+j;return ed===sk?editRow(s,sk," sub"):'<div class="hrow sub"><span>'+esc(s)+'</span><span>'+hb("ren",sk)+hb("del",sk)+'</span></div>'}).join("");
   return '<div class="card">'+top+subs+'</div>'}).join("")}
+function drawFHead(){var el=$("fhead"),v=el.value,h='<option value="">All heads</option>';
+ Object.keys(S.heads).forEach(function(m){var em=encodeURIComponent(m);h+='<option value="'+em+'">'+esc(m)+' (all)</option>';S.heads[m].forEach(function(s){h+='<option value="'+em+"/"+encodeURIComponent(s)+'">'+esc(m)+" › "+esc(s)+'</option>'})});
+ el.innerHTML=h;el.value=v;if(el.value!==v)el.value=""}
 function drawSub(){opts($("sub"),S.heads[$("main").value]||[])}
 function drawModes(){$("modes").innerHTML=MODES.map(function(m){return '<button data-m="'+m+'" class="'+(m===mode?"on":"")+'">'+m+'</button>'}).join("");
  $("fmode").innerHTML='<option value="">All</option>'+MODES.map(function(m){return "<option>"+m+"</option>"}).join("")}
@@ -150,10 +153,12 @@ var armed=null;
 function rowHtml(e,showDate){return '<div class="item"><div>'+esc(e.main)+" › "+esc(e.sub)+'<small>'+(showDate?fmtDate(e.date)+" · ":"")+e.mode+(e.note?" · "+esc(e.note):"")+'</small></div><div><div class="v">'+money(e.amt)+'</div><button class="x'+(armed===e.id?" c":"")+'" data-del="'+e.id+'">'+(armed===e.id?"Tap again to delete":"Delete")+'</button></div></div>'}
 function drawToday(){var d=today(),l=S.exp.filter(function(e){return e.date===d}).reverse(),t=0;l.forEach(function(e){t+=e.amt});
  $("todayTot").textContent=money(t);$("todayList").innerHTML=l.length?l.map(function(e){return rowHtml(e,0)}).join(""):'<div class="empty">Nothing added today yet</div>'}
+var PG=0,PS=10;
 function drawList(){var m=$("lm").value,l=S.exp.filter(function(e){return e.date.slice(0,7)===m}).sort(function(a,b){return b.date.localeCompare(a.date)||b.id-a.id}),t=0;l.forEach(function(e){t+=e.amt});
- $("listBox").innerHTML=l.length?'<b>Total: '+money(t)+'</b>'+l.map(function(e){return rowHtml(e,1)}).join(""):'<div class="empty">No expenses this month</div>'}
+ var n=l.length,pages=Math.max(1,Math.ceil(n/PS));if(PG>=pages)PG=pages-1;if(PG<0)PG=0;var part=l.slice(PG*PS,PG*PS+PS);
+ $("listBox").innerHTML=n?'<b>Total: '+money(t)+'</b> <span style="color:var(--mute);font-size:13px">('+n+(n===1?" entry":" entries")+')</span>'+part.map(function(e){return rowHtml(e,1)}).join("")+(pages>1?'<div class="pager"><button data-pg="-1"'+(PG===0?" disabled":"")+'>Previous</button><span>Page '+(PG+1)+' of '+pages+'</span><button data-pg="1"'+(PG>=pages-1?" disabled":"")+'>Next</button></div>':""):'<div class="empty">No expenses this month</div>'}
 
-function filtered(){var f=$("from").value,t=$("to").value,pm=$("fmode").value;return S.exp.filter(function(e){return(!f||e.date>=f)&&(!t||e.date<=t)&&(!pm||e.mode===pm)})}
+function filtered(){var f=$("from").value,t=$("to").value,pm=$("fmode").value,hv=$("fhead").value.split("/").map(decodeURIComponent);return S.exp.filter(function(e){return(!f||e.date>=f)&&(!t||e.date<=t)&&(!pm||e.mode===pm)&&(!hv[0]||e.main===hv[0])&&(!hv[1]||e.sub===hv[1])})}
 function bars(rows,total){return rows.map(function(r){var pc=total?Math.round(r.v/total*100):0;return '<div class="item" style="display:block"><div style="display:flex;justify-content:space-between"><span>'+r.label+'</span><span class="v">'+money(r.v)+'</span></div><div class="bar" style="width:'+Math.max(pc,2)+'%"></div>'+(r.extra||"")+'</div>'}).join("")}
 function drawRep(){var l=filtered(),g=$("grp").value,tot=0,bm={};l.forEach(function(e){tot+=e.amt;bm[e.mode]=(bm[e.mode]||0)+e.amt});
  $("repTot").textContent=money(tot);
@@ -178,8 +183,10 @@ $("nav").onclick=function(e){var t=e.target.dataset&&e.target.dataset.t;if(t){ar
 $("modes").onclick=function(e){if(e.target.dataset.m){mode=e.target.dataset.m;drawModes()}};
 $("main").onchange=drawSub;
 $("save").onclick=add;
-["lm"].forEach(function(i){$(i).onchange=drawList});
-["from","to","grp","fmode"].forEach(function(i){$(i).onchange=drawRep});
+$("lm").onchange=function(){PG=0;drawList()};
+$("listBox").addEventListener("click",function(e){var d=e.target.dataset&&e.target.dataset.pg;if(!d)return;PG+=Number(d);drawList()});
+
+["from","to","grp","fhead","fmode"].forEach(function(i){$(i).onchange=drawRep});
 document.body.addEventListener("click",function(e){var id=e.target.dataset&&e.target.dataset.del;if(!id)return;id=Number(id);
  if(armed===id){S.exp=S.exp.filter(function(x){return x.id!==id});armed=null;save();toast("Deleted")}else armed=id;
  drawToday();drawList()});
@@ -198,10 +205,41 @@ $("headList").onclick=function(e){var a=e.target.dataset.a,k=e.target.dataset.k;
   else{if(S.heads[h].length<2){toast("Keep at least one sub head");delArm=null;drawHeads();return}S.heads[h].splice(j,1)}
   delArm=null;save();toast("Deleted")}}
  drawHeads()};
-$("csv").onclick=function(){var l=filtered().sort(function(a,b){return a.date.localeCompare(b.date)}),c="Date,Main head,Sub head,Payment mode,Amount,Note\n"+l.map(function(e){return[e.date,e.main,e.sub,e.mode,e.amt,'"'+e.note.replace(/"/g,'""')+'"'].join(",")}).join("\n");
- if(window.Capacitor&&navigator.clipboard){navigator.clipboard.writeText(c).then(function(){toast("CSV copied. Paste it into Notes or Sheets")},function(){toast("Could not copy")});return}
- try{var a=document.createElement("a");a.href="data:text/csv;charset=utf-8,"+encodeURIComponent("\ufeff"+c);a.download="expenses.csv";document.body.appendChild(a);a.click();a.remove()}catch(x){}
- toast("If the download does not start, open this page in Chrome")};
+function saveXlsx(blob,name){var C=window.Capacitor,P=C&&C.Plugins;
+ if(C&&C.isNativePlatform&&C.isNativePlatform()&&P&&P.Filesystem&&P.Share){var r=new FileReader();
+  r.onload=function(){P.Filesystem.writeFile({path:name,data:String(r.result).split(",")[1],directory:"CACHE"}).then(function(w){return P.Share.share({title:"Expenses",url:w.uri,dialogTitle:"Save or open the Excel file"})}).catch(function(err){if(!/cancel/i.test(String(err&&err.message||err)))toast("Could not create the file")})};
+  r.readAsDataURL(blob);return}
+ var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},4000);toast("Excel file downloaded")}
+function crc32(b){var t=crc32.t,c,r=-1,i;if(!t){t=crc32.t=[];for(var n=0;n<256;n++){c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}}for(i=0;i<b.length;i++)r=t[(r^b[i])&255]^(r>>>8);return(r^-1)>>>0}
+function zipBlob(files){var enc=new TextEncoder(),parts=[],cd=[],off=0,csz=0;
+ files.forEach(function(f){var nb=enc.encode(f.n),db=enc.encode(f.d),crc=crc32(db);
+  var h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,db.length,true);h.setUint32(22,db.length,true);h.setUint16(26,nb.length,true);
+  parts.push(new Uint8Array(h.buffer),nb,db);
+  var c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,db.length,true);c.setUint32(24,db.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
+  cd.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+db.length});
+ cd.forEach(function(x){csz+=x.length});
+ var e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,csz,true);e.setUint32(16,off,true);
+ return new Blob(parts.concat(cd,[new Uint8Array(e.buffer)]),{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})}
+function xe(v){return String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function xlsxBlob(rows){var X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',L="ABCDEF";
+ function cs(r,c,v,s){return '<c r="'+L[c]+r+'" t="inlineStr"'+(s?' s="'+s+'"':"")+'><is><t xml:space="preserve">'+xe(v)+'</t></is></c>'}
+ function cn(r,c,v,s){return '<c r="'+L[c]+r+'"'+(s?' s="'+s+'"':"")+'><v>'+v+'</v></c>'}
+ var sd='<row r="1">'+["Date","Main head","Sub head","Payment mode","Amount","Note"].map(function(h,i){return cs(1,i,h,1)}).join("")+'</row>',tot=0,r=1;
+ rows.forEach(function(e){r++;tot+=e.amt;var a=e.date.split("-"),ser=Math.round(Date.UTC(+a[0],a[1]-1,+a[2])/86400000)+25569;
+  sd+='<row r="'+r+'">'+cn(r,0,ser,2)+cs(r,1,e.main)+cs(r,2,e.sub)+cs(r,3,e.mode)+cn(r,4,e.amt,3)+cs(r,5,e.note||"")+'</row>'});
+ var tr=r+1;sd+='<row r="'+tr+'">'+cs(tr,0,"Total",1)+'<c r="E'+tr+'" s="4"><f>SUM(E2:E'+Math.max(r,2)+')</f><v>'+tot+'</v></c></row>';
+ var sheet=X+'<worksheet '+NS+'><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="14" customWidth="1"/><col min="2" max="4" width="18" customWidth="1"/><col min="5" max="5" width="12" customWidth="1"/><col min="6" max="6" width="34" customWidth="1"/></cols><sheetData>'+sd+'</sheetData></worksheet>';
+ var styles=X+'<styleSheet '+NS+'><numFmts count="1"><numFmt numFmtId="164" formatCode="dd\\-mmm\\-yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+ var RN='xmlns="http://schemas.openxmlformats.org/package/2006/relationships"',OD="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+ return zipBlob([
+  {n:"[Content_Types].xml",d:X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+  {n:"_rels/.rels",d:X+'<Relationships '+RN+'><Relationship Id="rId1" Type="'+OD+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+  {n:"xl/workbook.xml",d:X+'<workbook '+NS+' xmlns:r="'+OD+'"><sheets><sheet name="Expenses" sheetId="1" r:id="rId1"/></sheets></workbook>'},
+  {n:"xl/_rels/workbook.xml.rels",d:X+'<Relationships '+RN+'><Relationship Id="rId1" Type="'+OD+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+OD+'/styles" Target="styles.xml"/></Relationships>'},
+  {n:"xl/styles.xml",d:styles},
+  {n:"xl/worksheets/sheet1.xml",d:sheet}])}
+$("csv").onclick=function(){var l=filtered().sort(function(a,b){return a.date.localeCompare(b.date)});if(!l.length){toast("No expenses in this range");return}
+ saveXlsx(xlsxBlob(l),"expenses_"+($("from").value||"start")+"_to_"+($("to").value||"end")+".xlsx")};
 
 var d=today();$("date").value=d;$("lm").value=d.slice(0,7);$("from").value=d.slice(0,8)+"01";$("to").value=d;
 drawModes();drawHeads();drawToday();
