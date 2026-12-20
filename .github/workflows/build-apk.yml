@@ -49,11 +49,32 @@ jobs:
           }
           GRADLE
 
-      - name: Build APK
+      - name: Use a Maven Central mirror (avoids rate limiting)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+          allprojects {
+              buildscript {
+                  repositories {
+                      maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+                  }
+              }
+              repositories {
+                  maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+              }
+          }
+          GRADLE
+
+      - name: Build APK (retries if the download servers are busy)
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          for i in 1 2 3 4; do
+            ./gradlew assembleDebug && exit 0
+            echo "Build attempt $i failed, waiting before retry"
+            sleep $((i * 45))
+          done
+          exit 1
 
       - name: Show signature fingerprint
         run: |
