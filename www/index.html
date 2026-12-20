@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daily Expense Book</title>
+<meta name="claude:search" content="An English-language daily expense tracker for phones. Add expenses with main head, sub head, payment mode (cash, debit, credit) and an automatic date, then view reports by date, month or head over a chosen date range. Data stays in the browser. Similar to a personal budget notebook app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<style>
+:root{--bg:#f3f6f6;--card:#fff;--ink:#12292a;--mute:#5f7778;--line:#d9e3e3;--ac:#0f766e;--acw:#fff;--bad:#b42318;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1a1b;--card:#15292a;--ink:#e6f2f1;--mute:#8fa9a9;--line:#244042;--ac:#2dd4bf;--acw:#04211f;--bad:#f97066;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1a1b;--card:#15292a;--ink:#e6f2f1;--mute:#8fa9a9;--line:#244042;--ac:#2dd4bf;--acw:#04211f;--bad:#f97066;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Roboto,"Noto Sans",sans-serif;padding-bottom:84px}
+main{max-width:560px;margin:0 auto;padding:14px}
+h1{font-size:20px;margin:6px 0 12px}
+h2{font-size:16px;margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input,select{width:100%;padding:11px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.amt{font-size:28px;font-weight:700}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.modes button{padding:10px 4px;font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px}
+.modes button.on{background:var(--ac);color:var(--acw);border-color:var(--ac);font-weight:600}
+.btn{width:100%;padding:13px;margin-top:14px;font:inherit;font-weight:600;background:var(--ac);color:var(--acw);border:0;border-radius:8px}
+.btn.s{width:auto;margin:0;padding:10px 14px}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{padding:13px 2px;font:inherit;font-size:14px;color:var(--mute);background:none;border:0;border-top:3px solid transparent}
+nav button.on{color:var(--ac);border-top-color:var(--ac);font-weight:600}
+.item{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item small{display:block;color:var(--mute);font-size:13px}
+.v{font-weight:600;white-space:nowrap;text-align:right}
+.x{background:none;border:0;color:var(--mute);font:inherit;font-size:13px;padding:0}
+.x.c{color:var(--bad);font-weight:600}
+.bar{height:6px;border-radius:3px;background:var(--ac);margin-top:5px;opacity:.85}
+.tot{font-size:26px;font-weight:700}
+.sub{padding-left:14px;color:var(--mute);font-size:14px}
+.empty{color:var(--mute);text-align:center;padding:22px 0}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{border:1px solid var(--line);border-radius:14px;padding:2px 10px;font-size:14px}
+.sec{display:none}.sec.on{display:block}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<main>
+<h1>Daily Expense Book</h1>
+
+<section class="sec on" id="t-add">
+ <div class="card">
+  <label for="amt">Amount (৳)</label>
+  <input id="amt" class="amt" type="number" inputmode="decimal" min="0" placeholder="0">
+  <div class="row2">
+   <div><label for="main">Main head</label><select id="main"></select></div>
+   <div><label for="sub">Sub head</label><select id="sub"></select></div>
+  </div>
+  <label>Payment mode</label>
+  <div class="modes" id="modes"></div>
+  <div class="row2">
+   <div><label for="date">Date</label><input id="date" type="date"></div>
+   <div><label for="note">Note (optional)</label><input id="note" type="text" placeholder="e.g. rice, lentils"></div>
+  </div>
+  <button class="btn" id="save">Save expense</button>
+ </div>
+ <div class="card"><b>Today: <span id="todayTot">৳0</span></b><div id="todayList"></div></div>
+</section>
+
+<section class="sec" id="t-list">
+ <div class="card"><label for="lm">Month</label><input id="lm" type="month"></div>
+ <div class="card" id="listBox"></div>
+</section>
+
+<section class="sec" id="t-rep">
+ <div class="card">
+  <div class="row2">
+   <div><label for="from">From date</label><input id="from" type="date"></div>
+   <div><label for="to">To date</label><input id="to" type="date"></div>
+  </div>
+  <div class="row2">
+   <div><label for="grp">Group report by</label>
+    <select id="grp"><option value="date">Date</option><option value="month">Month</option><option value="head">Head</option></select></div>
+   <div><label for="fmode">Payment mode</label><select id="fmode"></select></div>
+  </div>
+ </div>
+ <div class="card"><div style="color:var(--mute);font-size:13px">Total spent</div><div class="tot" id="repTot"></div><div class="chips" id="modeTot"></div></div>
+ <div class="card" id="repBox"></div>
+ <button class="btn" id="csv">Download CSV</button>
+</section>
+
+<section class="sec" id="t-head">
+ <div class="card">
+  <h2 style="margin-top:0">New main head</h2>
+  <div class="row2"><input id="nm" placeholder="e.g. Education"><button class="btn s" id="addMain">Add</button></div>
+  <h2>New sub head</h2>
+  <label for="hm">Under which main head</label><select id="hm"></select>
+  <div class="row2" style="margin-top:8px"><input id="ns" placeholder="e.g. Books"><button class="btn s" id="addSub">Add</button></div>
+ </div>
+ <div id="headList"></div>
+</section>
+</main>
+
+<nav id="nav">
+ <button data-t="add" class="on">Add</button>
+ <button data-t="list">List</button>
+ <button data-t="rep">Report</button>
+ <button data-t="head">Heads</button>
+</nav>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+var KEY="expense-tracker-v1",MODES=["Cash","Debit","Credit"];
+var S={heads:{"Food":["Groceries","Restaurant","Snacks"],"Transport":["Bus/Train","Rickshaw/Auto","Fuel"],"Home":["Rent","Electricity","Gas/Water","Internet"],"Health":["Medicine","Doctor"],"Other":["Misc"]},exp:[]};
+try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.heads&&p.exp)S=p}}catch(e){}
+var TR={"ক্যাশ":"Cash","ডেবিট":"Debit","ক্রেডিট":"Credit","খাবার":"Food","বাজার":"Groceries","রেস্টুরেন্ট":"Restaurant","নাস্তা":"Snacks","যাতায়াত":"Transport","বাস/ট্রেন":"Bus/Train","রিকশা/অটো":"Rickshaw/Auto","ফুয়েল":"Fuel","বাসা":"Home","ভাড়া":"Rent","বিদ্যুৎ":"Electricity","গ্যাস/পানি":"Gas/Water","ইন্টারনেট":"Internet","স্বাস্থ্য":"Health","ঔষধ":"Medicine","ডাক্তার":"Doctor","অন্যান্য":"Other","বিবিধ":"Misc"};
+function t(x){return TR[x]||x}
+(function(){var h={};Object.keys(S.heads).forEach(function(k){h[t(k)]=S.heads[k].map(t)});S.heads=h;S.exp.forEach(function(e){e.main=t(e.main);e.sub=t(e.sub);e.mode=t(e.mode)})})();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+var $=function(i){return document.getElementById(i)};
+function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function money(n){return "৳"+Number(n).toLocaleString("en-IN",{maximumFractionDigits:2})}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function fmtDate(s){var a=s.split("-");return Number(a[2])+" "+MN[a[1]-1]+" "+a[0]}
+function fmtMonth(s){var a=s.split("-");return MN[a[1]-1]+" "+a[0]}
+var mode=MODES[0],tt;
+function toast(m){var t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(function(){t.hidden=true},1800)}
+
+function opts(el,arr,keep){var v=el.value;el.innerHTML=arr.map(function(a){return "<option>"+esc(a)+"</option>"}).join("");if(keep&&arr.indexOf(v)>-1)el.value=v}
+function drawHeads(){var m=Object.keys(S.heads);opts($("main"),m,1);opts($("hm"),m,1);drawSub();
+ $("headList").innerHTML=m.map(function(h){return '<div class="card"><b>'+esc(h)+'</b><div class="chips">'+S.heads[h].map(function(s){return '<span class="chip">'+esc(s)+'</span>'}).join("")+'</div></div>'}).join("")}
+function drawSub(){opts($("sub"),S.heads[$("main").value]||[])}
+function drawModes(){$("modes").innerHTML=MODES.map(function(m){return '<button data-m="'+m+'" class="'+(m===mode?"on":"")+'">'+m+'</button>'}).join("");
+ $("fmode").innerHTML='<option value="">All</option>'+MODES.map(function(m){return "<option>"+m+"</option>"}).join("")}
+
+var armed=null;
+function rowHtml(e,showDate){return '<div class="item"><div>'+esc(e.main)+" › "+esc(e.sub)+'<small>'+(showDate?fmtDate(e.date)+" · ":"")+e.mode+(e.note?" · "+esc(e.note):"")+'</small></div><div><div class="v">'+money(e.amt)+'</div><button class="x'+(armed===e.id?" c":"")+'" data-del="'+e.id+'">'+(armed===e.id?"Tap again to delete":"Delete")+'</button></div></div>'}
+function drawToday(){var d=today(),l=S.exp.filter(function(e){return e.date===d}).reverse(),t=0;l.forEach(function(e){t+=e.amt});
+ $("todayTot").textContent=money(t);$("todayList").innerHTML=l.length?l.map(function(e){return rowHtml(e,0)}).join(""):'<div class="empty">Nothing added today yet</div>'}
+function drawList(){var m=$("lm").value,l=S.exp.filter(function(e){return e.date.slice(0,7)===m}).sort(function(a,b){return b.date.localeCompare(a.date)||b.id-a.id}),t=0;l.forEach(function(e){t+=e.amt});
+ $("listBox").innerHTML=l.length?'<b>Total: '+money(t)+'</b>'+l.map(function(e){return rowHtml(e,1)}).join(""):'<div class="empty">No expenses this month</div>'}
+
+function filtered(){var f=$("from").value,t=$("to").value,pm=$("fmode").value;return S.exp.filter(function(e){return(!f||e.date>=f)&&(!t||e.date<=t)&&(!pm||e.mode===pm)})}
+function bars(rows,total){return rows.map(function(r){var pc=total?Math.round(r.v/total*100):0;return '<div class="item" style="display:block"><div style="display:flex;justify-content:space-between"><span>'+r.label+'</span><span class="v">'+money(r.v)+'</span></div><div class="bar" style="width:'+Math.max(pc,2)+'%"></div>'+(r.extra||"")+'</div>'}).join("")}
+function drawRep(){var l=filtered(),g=$("grp").value,tot=0,bm={};l.forEach(function(e){tot+=e.amt;bm[e.mode]=(bm[e.mode]||0)+e.amt});
+ $("repTot").textContent=money(tot);
+ $("modeTot").innerHTML=MODES.filter(function(m){return bm[m]}).map(function(m){return '<span class="chip">'+m+": "+money(bm[m])+"</span>"}).join("");
+ if(!l.length){$("repBox").innerHTML='<div class="empty">No expenses in this range</div>';return}
+ var map={},rows;
+ if(g==="head"){l.forEach(function(e){var h=map[e.main]=map[e.main]||{v:0,s:{}};h.v+=e.amt;h.s[e.sub]=(h.s[e.sub]||0)+e.amt});
+  rows=Object.keys(map).map(function(k){var h=map[k];return{key:k,label:esc(k),v:h.v,extra:Object.keys(h.s).sort(function(a,b){return h.s[b]-h.s[a]}).map(function(s){return '<div class="sub" style="display:flex;justify-content:space-between"><span>'+esc(s)+'</span><span>'+money(h.s[s])+'</span></div>'}).join("")}}).sort(function(a,b){return b.v-a.v})}
+ else{l.forEach(function(e){var k=g==="month"?e.date.slice(0,7):e.date;map[k]=(map[k]||0)+e.amt});
+  rows=Object.keys(map).sort().reverse().map(function(k){return{label:g==="month"?fmtMonth(k):fmtDate(k),v:map[k]}})}
+ $("repBox").innerHTML=bars(rows,tot)}
+
+function add(){var a=parseFloat($("amt").value);if(!(a>0)){toast("Enter an amount");$("amt").focus();return}
+ S.exp.push({id:Date.now(),date:$("date").value||today(),main:$("main").value,sub:$("sub").value,mode:mode,amt:a,note:$("note").value.trim()});
+ save();$("amt").value="";$("note").value="";toast("Saved");drawToday();$("amt").focus()}
+
+function show(t){document.querySelectorAll(".sec").forEach(function(s){s.classList.toggle("on",s.id==="t-"+t)});
+ document.querySelectorAll("#nav button").forEach(function(b){b.classList.toggle("on",b.dataset.t===t)});
+ if(t==="list")drawList();if(t==="rep")drawRep();if(t==="add"){$("date").value=today();drawToday()}window.scrollTo(0,0)}
+
+$("nav").onclick=function(e){var t=e.target.dataset&&e.target.dataset.t;if(t){armed=null;show(t)}};
+$("modes").onclick=function(e){if(e.target.dataset.m){mode=e.target.dataset.m;drawModes()}};
+$("main").onchange=drawSub;
+$("save").onclick=add;
+["lm"].forEach(function(i){$(i).onchange=drawList});
+["from","to","grp","fmode"].forEach(function(i){$(i).onchange=drawRep});
+document.body.addEventListener("click",function(e){var id=e.target.dataset&&e.target.dataset.del;if(!id)return;id=Number(id);
+ if(armed===id){S.exp=S.exp.filter(function(x){return x.id!==id});armed=null;save();toast("Deleted")}else armed=id;
+ drawToday();drawList()});
+$("addMain").onclick=function(){var n=$("nm").value.trim();if(!n)return;if(S.heads[n]){toast("This head already exists");return}S.heads[n]=["Misc"];$("nm").value="";save();drawHeads();toast("Main head added")};
+$("addSub").onclick=function(){var n=$("ns").value.trim(),h=$("hm").value;if(!n||!h)return;if(S.heads[h].indexOf(n)>-1){toast("This sub head already exists");return}S.heads[h].push(n);$("ns").value="";save();drawHeads();toast("Sub head added")};
+$("csv").onclick=function(){var l=filtered().sort(function(a,b){return a.date.localeCompare(b.date)}),c="Date,Main head,Sub head,Payment mode,Amount,Note\n"+l.map(function(e){return[e.date,e.main,e.sub,e.mode,e.amt,'"'+e.note.replace(/"/g,'""')+'"'].join(",")}).join("\n");
+ if(window.Capacitor&&navigator.clipboard){navigator.clipboard.writeText(c).then(function(){toast("CSV copied. Paste it into Notes or Sheets")},function(){toast("Could not copy")});return}
+ try{var a=document.createElement("a");a.href="data:text/csv;charset=utf-8,"+encodeURIComponent("\ufeff"+c);a.download="expenses.csv";document.body.appendChild(a);a.click();a.remove()}catch(x){}
+ toast("If the download does not start, open this page in Chrome")};
+
+var d=today();$("date").value=d;$("lm").value=d.slice(0,7);$("from").value=d.slice(0,8)+"01";$("to").value=d;
+drawModes();drawHeads();drawToday();
+})();
+</script>
+</body>
+</html>
