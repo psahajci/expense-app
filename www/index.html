@@ -47,6 +47,7 @@ nav button.on{color:var(--ac);border-top-color:var(--ac);font-weight:600}
 .scroll{overflow-x:auto}
 .hrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0}.hrow.sub{padding-left:14px;color:var(--mute);border-top:1px solid var(--line)}.hrow>span:last-child{display:flex;gap:6px;white-space:nowrap}.hrow .x{padding:6px 8px;color:var(--ac);font-weight:500}.hrow .x.c{color:var(--bad);font-weight:600}.ein{padding:8px 10px;min-width:0}
 .pager{display:flex;justify-content:space-between;align-items:center;margin-top:12px}.pager button{padding:9px 14px;font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px}.pager button:disabled{opacity:.4}
+.amtrow{display:flex;gap:8px}.plusb{width:58px;flex:none;font:inherit;font-size:28px;font-weight:700;border:1px solid var(--line);background:var(--bg);color:var(--ac);border-radius:8px}.amtsum{min-height:22px;font-size:14px;color:var(--mute);margin-top:4px}
 </style>
 </head>
 <body>
@@ -55,8 +56,9 @@ nav button.on{color:var(--ac);border-top-color:var(--ac);font-weight:600}
 
 <section class="sec on" id="t-add">
  <div class="card">
-  <label for="amt">Amount (৳)</label>
-  <input id="amt" class="amt" type="number" inputmode="decimal" min="0" placeholder="0">
+  <label for="amt">Amount (৳). Tap + to add more than one</label>
+  <div class="amtrow"><input id="amt" class="amt" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 50+30+20"><button type="button" class="plusb" id="plus" aria-label="Add another amount">+</button></div>
+  <div class="amtsum" id="amtSum"></div>
   <div class="row2">
    <div><label for="main">Main head</label><select id="main"></select></div>
    <div><label for="sub">Sub head</label><select id="sub"></select></div>
@@ -150,7 +152,7 @@ function drawModes(){$("modes").innerHTML=MODES.map(function(m){return '<button 
  $("fmode").innerHTML='<option value="">All</option>'+MODES.map(function(m){return "<option>"+m+"</option>"}).join("")}
 
 var armed=null;
-function rowHtml(e,showDate){return '<div class="item"><div>'+esc(e.main)+" › "+esc(e.sub)+'<small>'+(showDate?fmtDate(e.date)+" · ":"")+e.mode+(e.note?" · "+esc(e.note):"")+'</small></div><div><div class="v">'+money(e.amt)+'</div><button class="x'+(armed===e.id?" c":"")+'" data-del="'+e.id+'">'+(armed===e.id?"Tap again to delete":"Delete")+'</button></div></div>'}
+function rowHtml(e,showDate){return '<div class="item"><div>'+esc(e.main)+" › "+esc(e.sub)+'<small>'+(showDate?fmtDate(e.date)+" · ":"")+e.mode+(e.parts?" · "+e.parts.join(" + "):"")+(e.note?" · "+esc(e.note):"")+'</small></div><div><div class="v">'+money(e.amt)+'</div><button class="x'+(armed===e.id?" c":"")+'" data-del="'+e.id+'">'+(armed===e.id?"Tap again to delete":"Delete")+'</button></div></div>'}
 function drawToday(){var d=today(),l=S.exp.filter(function(e){return e.date===d}).reverse(),t=0;l.forEach(function(e){t+=e.amt});
  $("todayTot").textContent=money(t);$("todayList").innerHTML=l.length?l.map(function(e){return rowHtml(e,0)}).join(""):'<div class="empty">Nothing added today yet</div>'}
 var PG=0,PS=10;
@@ -171,9 +173,16 @@ function drawRep(){var l=filtered(),g=$("grp").value,tot=0,bm={};l.forEach(funct
   rows=Object.keys(map).sort().reverse().map(function(k){return{label:g==="month"?fmtMonth(k):fmtDate(k),v:map[k]}})}
  $("repBox").innerHTML=bars(rows,tot)}
 
-function add(){var a=parseFloat($("amt").value);if(!(a>0)){toast("Enter an amount");$("amt").focus();return}
- S.exp.push({id:Date.now(),date:$("date").value||today(),main:$("main").value,sub:$("sub").value,mode:mode,amt:a,note:$("note").value.trim()});
- save();$("amt").value="";$("note").value="";toast("Saved");drawToday();$("amt").focus()}
+function parseAmt(v){var p=String(v).split(/[+\s]+/).filter(Boolean),n=[],i,x;if(!p.length)return null;
+ for(i=0;i<p.length;i++){if(!/^(\d+\.?\d*|\.\d+)$/.test(p[i]))return null;x=parseFloat(p[i]);if(!(x>0))return null;n.push(x)}
+ return{parts:n,total:Math.round(n.reduce(function(a,b){return a+b},0)*100)/100}}
+function updSum(){var el=$("amt"),c=el.value.replace(/[^0-9.+\s]/g,"");if(c!==el.value)el.value=c;
+ var r=parseAmt(c),s=$("amtSum");s.style.color="";
+ if(r&&r.parts.length>1)s.textContent=r.parts.join(" + ")+" = "+money(r.total);
+ else if(c.trim()&&!r){s.textContent="Check the amounts";s.style.color="var(--bad)"}else s.textContent=""}
+function add(){var r=parseAmt($("amt").value);if(!r){toast($("amt").value.trim()?"Check the amounts":"Enter an amount");$("amt").focus();return}
+ var e={id:Date.now(),date:$("date").value||today(),main:$("main").value,sub:$("sub").value,mode:mode,amt:r.total,note:$("note").value.trim()};if(r.parts.length>1)e.parts=r.parts;
+ S.exp.push(e);save();$("amt").value="";$("note").value="";updSum();toast("Saved");drawToday();$("amt").focus()}
 
 function show(t){document.querySelectorAll(".sec").forEach(function(s){s.classList.toggle("on",s.id==="t-"+t)});
  document.querySelectorAll("#nav button").forEach(function(b){b.classList.toggle("on",b.dataset.t===t)});
@@ -183,6 +192,8 @@ $("nav").onclick=function(e){var t=e.target.dataset&&e.target.dataset.t;if(t){ar
 $("modes").onclick=function(e){if(e.target.dataset.m){mode=e.target.dataset.m;drawModes()}};
 $("main").onchange=drawSub;
 $("save").onclick=add;
+$("amt").oninput=updSum;
+$("plus").onclick=function(){var el=$("amt"),v=el.value;if(v.trim()&&!/[+\s]$/.test(v)){el.value=v+"+";updSum()}el.focus()};
 $("lm").onchange=function(){PG=0;drawList()};
 $("listBox").addEventListener("click",function(e){var d=e.target.dataset&&e.target.dataset.pg;if(!d)return;PG+=Number(d);drawList()});
 
